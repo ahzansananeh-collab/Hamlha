@@ -27,6 +27,29 @@ jobs:
           tar -xJf /tmp/hamlha-source.tar.xz -C "$GITHUB_WORKSPACE"
           test -s hamlha-rebuild/app/src/main/java/com/hamlha/app/YtDlpMediaEngine.kt
 
+      - name: Inspect downloader dependency declaration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("hamlha-rebuild")
+          for p in sorted(root.rglob("*")):
+              if not p.is_file() or p.suffix.lower() not in {".kts", ".gradle", ".txt", ".toml", ".cfg"}:
+                  continue
+              try:
+                  lines = p.read_text(errors="replace").splitlines()
+              except OSError:
+                  continue
+              matches = [(i, line) for i, line in enumerate(lines, 1) if "yt-dlp" in line.lower() or "yt_dlp" in line.lower()]
+              if matches:
+                  print(f"--- {p} ---")
+                  for i, line in matches:
+                      print(f"{i}: {line}")
+          p = root / "app/build.gradle.kts"
+          if p.exists():
+              print("--- app/build.gradle.kts ---")
+              print(p.read_text())
+          PY
+
       - name: Optimize Android compatibility and ABI
         working-directory: hamlha-rebuild
         run: |
