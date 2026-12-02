@@ -143,21 +143,20 @@ jobs:
                   raise SystemExit("MainActivity download handler anchor not found")
               s = s.replace(state_anchor, browser_state + state_anchor, 1)
 
-          old_actions = '''                    actions = {
-                  TextButton(onClick = { showAbout = true }) {'''
-          new_actions = '''                    actions = {
-                  TextButton(onClick = {
+          browser_button = '''TextButton(onClick = {
                       browserLauncher.launch(Intent(context, BrowserActivity::class.java))
                   }) {
                       Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                       Spacer(Modifier.size(4.dp))
                       Text("المتصفح")
                   }
-                  TextButton(onClick = { showAbout = true }) {'''
-          if new_actions not in s:
-              if old_actions not in s:
-                  raise SystemExit("MainActivity top bar action anchor not found")
-              s = s.replace(old_actions, new_actions, 1)
+          '''
+          if 'Text("المتصفح")' not in s:
+              s, count = re.subn(r'(actions\\s*=\\s*\\{\\s*)',
+                                 lambda match: match.group(1) + browser_button,
+                                 s, count=1)
+              if count != 1:
+                  raise SystemExit("Could not insert browser button into top bar")
           s = s.replace("الإصدار 1.3.1", "الإصدار 1.3.4")
           main.write_text(s)
 
