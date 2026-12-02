@@ -170,7 +170,7 @@ jobs:
               )
               e = e.replace(
                   "            YtDlp.init(context.applicationContext)",
-                  '            YtDlp.init(context.applicationContext)\n            browserCookiesFile = File(context.cacheDir, "hamlha-browser-cookies.txt")',
+                  '            YtDlp.init(context.applicationContext)\n            browserCookiesFile = File(context.filesDir, "hamlha-browser-cookies.txt")',
                   1
               )
               e = e.replace(
@@ -327,16 +327,10 @@ jobs:
               }
 
               private fun saveCookieJar(url: String, header: String) {
-                  val file = File(cacheDir, "hamlha-browser-cookies.txt")
-                  if (header.isBlank()) {
-                      file.delete()
-                      return
-                  }
+                  val file = File(filesDir, "hamlha-browser-cookies.txt")
+                  if (header.isBlank()) return
                   val host = Uri.parse(url).host?.lowercase()?.removePrefix("www.").orEmpty()
-                  if (host.isBlank()) {
-                      file.delete()
-                      return
-                  }
+                  if (host.isBlank()) return
                   val domain = when {
                       host == "m.youtube.com" || host.endsWith(".youtube.com") || host == "youtube.com" -> ".youtube.com"
                       host.endsWith(".tiktok.com") || host == "tiktok.com" -> ".tiktok.com"
@@ -353,11 +347,19 @@ jobs:
                           if (name.isBlank()) null else "$domain\tTRUE\t/\t$secure\t0\t$name\t$value"
                       }
                   }
-                  if (rows.isEmpty()) {
-                      file.delete()
-                      return
+                  if (rows.isEmpty()) return
+                  val merged = linkedMapOf<String, String>()
+                  if (file.isFile) {
+                      file.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
+                          val fields = line.split("\t")
+                          if (fields.size >= 7) merged[fields[0] + "|" + fields[2] + "|" + fields[5]] = line
+                      }
                   }
-                  file.writeText("# Netscape HTTP Cookie File\n" + rows.joinToString("\n") + "\n")
+                  rows.forEach { line ->
+                      val fields = line.split("\t")
+                      if (fields.size >= 7) merged[fields[0] + "|" + fields[2] + "|" + fields[5]] = line
+                  }
+                  file.writeText("# Netscape HTTP Cookie File\n" + merged.values.joinToString("\n") + "\n")
               }
 
               @Deprecated("Deprecated in Android")
