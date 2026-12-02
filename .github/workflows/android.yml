@@ -5,10 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '**.kt'
-      - '**.kts'
-      - 'app/src/**'
-      - 'backend/**'
+      - '.github/hamlha-source-1.2.0.tar.xz.b64'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -16,36 +13,50 @@ permissions:
 
 jobs:
   android:
-    name: Test and build APK
+    name: Test and build Hamlha 1.2.0 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Restore Android source archive
+        run: |
+          base64 --decode .github/hamlha-source-1.2.0.tar.xz.b64 > /tmp/hamlha-source.tar.xz
+          tar -xJf /tmp/hamlha-source.tar.xz -C "$GITHUB_WORKSPACE"
+          test -s hamlha-rebuild/app/src/main/java/com/hamlha/app/MainActivity.kt
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+
       - name: Install Android platform
         run: |
           yes | sdkmanager --licenses
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Run unit tests and build APK
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+        working-directory: hamlha-rebuild
+        run: gradle --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
+
       - name: Verify APK
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+        run: test -s hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: hamlha-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: hamlha-1.2.0-debug-apk
+          path: hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
