@@ -1,4 +1,5 @@
 name: Build Hamlha APK
+
 on:
   workflow_dispatch:
   push:
@@ -7,11 +8,15 @@ on:
       - '**.kt'
       - '**.kts'
       - 'app/src/**'
+      - 'backend/**'
       - '.github/workflows/android.yml'
+
 permissions:
   contents: read
+
 jobs:
-  build:
+  android:
+    name: Test and build APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,17 +31,21 @@ jobs:
         with:
           packages: platform-tools
       - name: Install Android platform
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Run unit tests and build APK
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+      - name: Verify APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: hamlha-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
