@@ -48,6 +48,19 @@ jobs:
               )
               if n != 1:
                   raise SystemExit("Could not add ARM64 ABI filter")
+          abi_excludes = 'excludes += setOf("**/armeabi-v7a/**", "**/x86/**", "**/x86_64/**")'
+          if re.search(r'\\bjniLibs\\s*\\{', s):
+              s, n = re.subn(r'(\\bjniLibs\\s*\\{)', r'\\1\\n            ' + abi_excludes, s, count=1)
+              if n != 1:
+                  raise SystemExit("Could not add native-library ABI exclusions")
+          elif re.search(r'\\bpackaging\\s*\\{', s):
+              s, n = re.subn(r'(\\bpackaging\\s*\\{)', r'\\1\\n        jniLibs { ' + abi_excludes + r' }', s, count=1)
+              if n != 1:
+                  raise SystemExit("Could not add packaging ABI exclusions")
+          else:
+              s, n = re.subn(r'(android\\s*\\{)', r'\\1\\n    packaging { jniLibs { ' + abi_excludes + r' } }', s, count=1)
+              if n != 1:
+                  raise SystemExit("Could not add packaging ABI exclusions")
           s, n = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 4', s, count=1)
           if n != 1:
               raise SystemExit("Could not update versionCode")
@@ -86,13 +99,20 @@ jobs:
 
       - name: Verify APK and ABI
         run: |
+          set -euo pipefail
           APK=hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/'
-          if unzip -l "$APK" | grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/'; then
-            echo "Unexpected non-ARM64 native libraries found"
+          echo "Native ABI folders included in APK:"
+          ABIS="$(unzip -Z1 "$APK" | awk -F/ '$1=="lib" && NF>=3 {print $2}' | sort -u)"
+          printf '%s\\n' "$ABIS"
+          printf '%s\\n' "$ABIS" | grep -qx 'arm64-v8a'
+          EXTRA_ABIS="$(printf '%s\\n' "$ABIS" | grep -Ev '^(arm64-v8a|)$' || true)"
+          if [ -n "$EXTRA_ABIS" ]; then
+            echo "Unexpected ABI folders found: $EXTRA_ABIS"
             exit 1
           fi
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -q "sdkVersion:'26'"
           ls -lh "$APK"
 
       - name: Upload APK
