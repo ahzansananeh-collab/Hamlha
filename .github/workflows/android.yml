@@ -9,7 +9,7 @@ on:
       - '.github/workflows/android.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -534,6 +534,42 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Materialize the real Android project for Replit and Codemagic
+        working-directory: hamlha-rebuild
+        continue-on-error: true
+        run: |
+          set -e
+          gradle wrapper --gradle-version 8.9 --distribution-type bin
+          cat > .gitignore <<'EOF'
+          .gradle/
+          **/build/
+          local.properties
+          .idea/
+          *.iml
+          EOF
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("hamlha-rebuild")
+          if not (root / "settings.gradle.kts").is_file():
+              raise SystemExit("The restored Android project is incomplete")
+          if not (root / "app/src/main/java/com/hamlha/app/MainActivity.kt").is_file():
+              raise SystemExit("MainActivity.kt is missing from the restored source")
+          too_large = [str(p) for p in root.rglob("*") if p.is_file() and p.stat().st_size > 90 * 1024 * 1024]
+          if too_large:
+              raise SystemExit("Files over GitHub's safe single-file size limit: " + ", ".join(too_large))
+          print("Verified restored Android source and generated Gradle wrapper.")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hamlha-rebuild/
+          if git diff --cached --quiet; then
+            echo "Android source already materialized; no commit needed."
+          else
+            git commit -m "Materialize buildable Hamlha Android source"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Run unit tests and build APK
         working-directory: hamlha-rebuild
