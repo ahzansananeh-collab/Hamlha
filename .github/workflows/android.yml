@@ -144,16 +144,16 @@ jobs:
               s = s.replace(state_anchor, browser_state + state_anchor, 1)
 
           old_actions = '''                    actions = {
-                          TextButton(onClick = { showAbout = true }) {'''
+                  TextButton(onClick = { showAbout = true }) {'''
           new_actions = '''                    actions = {
-                          TextButton(onClick = {
-                              browserLauncher.launch(Intent(context, BrowserActivity::class.java))
-                          }) {
-                              Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                              Spacer(Modifier.size(4.dp))
-                              Text("المتصفح")
-                          }
-                          TextButton(onClick = { showAbout = true }) {'''
+                  TextButton(onClick = {
+                      browserLauncher.launch(Intent(context, BrowserActivity::class.java))
+                  }) {
+                      Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                      Spacer(Modifier.size(4.dp))
+                      Text("المتصفح")
+                  }
+                  TextButton(onClick = { showAbout = true }) {'''
           if new_actions not in s:
               if old_actions not in s:
                   raise SystemExit("MainActivity top bar action anchor not found")
