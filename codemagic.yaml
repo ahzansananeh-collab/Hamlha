@@ -1,0 +1,31 @@
+workflows:
+  hamlha-android-debug:
+    name: Hamlha Android APK
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+    scripts:
+      - name: Verify materialized Android source
+        script: |
+          test -f hamlha-rebuild/settings.gradle.kts
+          test -f hamlha-rebuild/app/build.gradle.kts
+          test -f hamlha-rebuild/gradlew
+          test -f hamlha-rebuild/app/src/main/java/com/hamlha/app/MainActivity.kt
+      - name: Configure Android SDK
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/hamlha-rebuild/local.properties"
+      - name: Run unit tests and build APK
+        script: |
+          cd hamlha-rebuild
+          ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
+      - name: Verify generated APK
+        script: |
+          set -euo pipefail
+          APK="hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+          file "$APK"
+    artifacts:
+      - hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
+      - hamlha-rebuild/app/build/reports/tests/testDebugUnitTest/**
