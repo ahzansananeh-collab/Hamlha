@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   android:
-    name: Test and build Hamlha 1.3.1 APK
+    name: Test and build Hamlha 1.3.2 (Android 8+ ARM64)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,6 +26,34 @@ jobs:
           xz -t /tmp/hamlha-source.tar.xz
           tar -xJf /tmp/hamlha-source.tar.xz -C "$GITHUB_WORKSPACE"
           test -s hamlha-rebuild/app/src/main/java/com/hamlha/app/YtDlpMediaEngine.kt
+
+      - name: Optimize Android compatibility and ABI
+        working-directory: hamlha-rebuild
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/build.gradle.kts")
+          if not p.exists():
+              raise SystemExit("Expected app/build.gradle.kts was not found")
+          s = p.read_text()
+          s, n = re.subn(r'minSdk\\s*=\\s*\\d+', 'minSdk = 26', s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set minSdk to Android 8.0 (26)")
+          if "abiFilters" not in s:
+              s, n = re.subn(
+                  r'(defaultConfig\\s*\\{)',
+                  r'\\1\\n        ndk { abiFilters += listOf("arm64-v8a") }',
+                  s, count=1
+              )
+              if n != 1:
+                  raise SystemExit("Could not add ARM64 ABI filter")
+          s = re.sub(r'versionCode\\s*=\\s*\\d+', 'versionCode = 4', s, count=1)
+          s = re.sub(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "1.3.2"', s, count=1)
+          p.write_text(s)
+          print("Configured minSdk 26, arm64-v8a only, version 1.3.2")
+          PY
+          grep -nE 'minSdk|abiFilters|versionCode|versionName' app/build.gradle.kts
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -52,13 +80,21 @@ jobs:
         working-directory: hamlha-rebuild
         run: gradle --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
 
-      - name: Verify APK
-        run: test -s hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK and ABI
+        run: |
+          APK=hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/'
+          if unzip -l "$APK" | grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/'; then
+            echo "Unexpected non-ARM64 native libraries found"
+            exit 1
+          fi
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: hamlha-1.3.1-debug-apk
+          name: hamlha-1.3.2-android8-arm64-apk
           path: hamlha-rebuild/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
