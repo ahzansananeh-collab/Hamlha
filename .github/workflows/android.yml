@@ -50,6 +50,18 @@ jobs:
               print(p.read_text())
           PY
 
+      - name: Inspect downloader integration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("hamlha-rebuild")
+          wanted = {"YtDlpMediaEngine.kt", "MainActivity.kt", "DownloadRepository.kt"}
+          for p in sorted(root.rglob("*.kt")):
+              if p.name in wanted:
+                  print(f"\\n===== {p} =====")
+                  print(p.read_text(errors="replace"))
+          PY
+
       - name: Optimize Android compatibility and ABI
         working-directory: hamlha-rebuild
         run: |
