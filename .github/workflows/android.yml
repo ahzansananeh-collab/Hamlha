@@ -568,6 +568,8 @@ jobs:
             echo "Android source already materialized; no commit needed."
           else
             git commit -m "Materialize buildable Hamlha Android source"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
